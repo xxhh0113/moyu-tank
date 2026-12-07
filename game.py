@@ -21,6 +21,7 @@ def dbg(m):
 
 
 dbg("module import")
+import os
 import random
 import struct
 import sys
@@ -313,6 +314,8 @@ class Game(QWidget):
         self.collapsed = False
         self.settings_open = False
         self.bind_wait = None
+        self.ui_scale_pref = "auto"
+        self.k = 1.0
         self.binds = {"left": "a", "right": "d", "up": "w", "down": "s",
                       "minus": "q", "plus": "e", "shop": "b", "info": "tab",
                       "collapse": "esc"}
@@ -335,13 +338,25 @@ class Game(QWidget):
         self.h = [0.0] * (WW + 1)
         self.void = [False] * (WW + 1)
 
+    def calc_scale(self):
+        """界面缩放：自动按屏幕高度推，也可手动 100/125/150%。"""
+        if self.ui_scale_pref == "auto":
+            h = self.app.primaryScreen().geometry().height()
+            k = round(h / 1080.0 * 4) / 4.0
+            return max(1.0, min(2.0, k))
+        try:
+            return float(self.ui_scale_pref)
+        except Exception:
+            return 1.0
+
     def place_window(self):
         scr = self.app.primaryScreen().geometry()
+        self.k = self.calc_scale()
         w = self.play_w + GAP + HUD_W
-        self.setFixedSize(w, VH)
-        x = (scr.width() - self.play_w) // 2
-        x = max(8, min(x, scr.width() - w - 8))
-        self.move(scr.x() + x, scr.y() + scr.height() - VH)
+        self.setFixedSize(int(round(w * self.k)), int(round(VH * self.k)))
+        x = (scr.width() - self.play_w * self.k) // 2
+        x = max(8, min(x, scr.width() - w * self.k - 8))
+        self.move(scr.x() + x, scr.y() + scr.height() - int(round(VH * self.k)))
 
     def show_menu(self, pos):
         m = QMenu(self)
@@ -363,7 +378,7 @@ class Game(QWidget):
 
     def _read_slots(self):
         try:
-            with open("save_slots.json", encoding="utf-8") as f:
+            with open("save_slots.json", encoding="utf-8-sig") as f:
                 data = json.load(f)
             if isinstance(data, list) and len(data) == 3:
                 return data
@@ -481,19 +496,36 @@ class Game(QWidget):
 
     def load_binds(self):
         try:
-            with open(BIND_FILE, encoding="utf-8") as f:
+            with open(BIND_FILE, encoding="utf-8-sig") as f:
                 data = json.load(f)
             if isinstance(data, dict):
                 self.binds.update({k: v for k, v in data.items() if k in self.binds})
+                if data.get("ui_scale") in ("auto", "1.0", "1.25", "1.5"):
+                    self.ui_scale_pref = data["ui_scale"]
         except Exception:
             pass
 
     def save_binds(self):
         try:
+            data = dict(self.binds)
+            data["ui_scale"] = self.ui_scale_pref
             with open(BIND_FILE, "w", encoding="utf-8") as f:
-                json.dump(self.binds, f, ensure_ascii=False)
+                json.dump(data, f, ensure_ascii=False)
         except Exception:
             pass
+
+    def cycle_scale(self):
+        order = ["auto", "1.0", "1.25", "1.5"]
+        i = order.index(self.ui_scale_pref) if self.ui_scale_pref in order else 0
+        self.ui_scale_pref = order[(i + 1) % len(order)]
+        self.save_binds()
+        self.place_window()
+        self.update()
+
+    def scale_label(self):
+        if self.ui_scale_pref == "auto":
+            return "自动 %.2f×" % self.calc_scale()
+        return "%d%%" % round(float(self.ui_scale_pref) * 100)
 
     def start_hotkey(self):
         self.hot_ok = False
@@ -798,9 +830,12 @@ class Game(QWidget):
         if self.info_open and getattr(self, "info_rect", None):
             g = self.mapToGlobal(QPoint(0, 0))
             r = self.info_rect
+            kk = getattr(self, "k", 1.0)
             pos = QCursor.pos()
-            inside = (g.x() + r.x() <= pos.x() <= g.x() + r.x() + r.width()
-                      and g.y() + r.y() <= pos.y() <= g.y() + r.y() + r.height())
+            inside = (g.x() + r.x() * kk <= pos.x()
+                      <= g.x() + (r.x() + r.width()) * kk
+                      and g.y() + r.y() * kk <= pos.y()
+                      <= g.y() + (r.y() + r.height()) * kk)
             if inside:
                 self.info_out = 0.0
             elif not self.info_out:
@@ -1599,7 +1634,8 @@ class Game(QWidget):
 
     def dim_backdrop(self, p):
         c = self.card
-        p.fillRect(self.rect(), QColor(c.red(), c.green(), c.blue(), 220))
+        p.fillRect(QRectF(0, 0, self.play_w + GAP + HUD_W, VH),
+                   QColor(c.red(), c.green(), c.blue(), 220))
 
     def draw_slots(self, p):
         cw, ch = 300, 206
@@ -1663,7 +1699,7 @@ class Game(QWidget):
                 ("shop", "商店"), ("info", "信息"), ("collapse", "收起")]
         nrows = (len(rows) + 1) // 2
         cw = 380
-        ch = 34 + nrows * 26 + 22
+        ch = 34 + nrows * 26 + 30 + 22
         x0 = (self.play_w - cw) // 2
         y0 = (VH - ch) // 2
         p.setPen(QPen(self.ink, 1.0))
@@ -1672,7 +1708,8 @@ class Game(QWidget):
         p.setFont(self.f_mid)
         p.drawText(QRectF(x0, y0 + 6, cw, 22), int(Qt.AlignCenter), "按键设置")
         half = cw // 2
-        p.drawLine(QPointF(x0 + half, y0 + 30), QPointF(x0 + half, y0 + ch - 6))
+        p.drawLine(QPointF(x0 + half, y0 + 30),
+                   QPointF(x0 + half, y0 + 30 + nrows * 26))
         for r in range(nrows + 1):
             p.drawLine(QPointF(x0 + 8, y0 + 30 + r * 26),
                        QPointF(x0 + cw - 8, y0 + 30 + r * 26))
@@ -1686,6 +1723,11 @@ class Game(QWidget):
             p.drawText(r, int(Qt.AlignLeft | Qt.AlignVCenter),
                        "%s    %s" % (label, val))
         p.setFont(self.f_small)
+        sy = y0 + 30 + nrows * 26
+        p.drawLine(QPointF(x0 + 8, sy), QPointF(x0 + cw - 8, sy))
+        self.scale_rect = QRectF(x0 + 8, sy + 2, cw - 16, 24)
+        p.drawText(self.scale_rect, int(Qt.AlignCenter),
+                   "界面缩放    %s（点我切换）" % self.scale_label())
         p.drawText(QRectF(x0, y0 + ch - 20, cw, 16), int(Qt.AlignCenter),
                    "点一行再按新键   ESC 关闭")
 
@@ -1715,6 +1757,9 @@ class Game(QWidget):
     def paintEvent(self, e):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing, True)
+        k = getattr(self, "k", 1.0)
+        if k != 1.0:
+            p.scale(k, k)
         if self.shake > 0:
             p.translate(random.uniform(-2, 2), random.uniform(-2, 2))
         if getattr(self, "collapsed", False):
@@ -1937,13 +1982,19 @@ class Game(QWidget):
         if 32 < k < 127:
             self.keys[chr(k).lower()] = False
 
+    def mouse_pos(self, e):
+        """把窗口坐标换算回未缩放的绘制坐标。"""
+        k = getattr(self, "k", 1.0)
+        pt = e.position()
+        return QPointF(pt.x() / k, pt.y() / k)
+
     def mousePressEvent(self, e):
-        x = e.position().x()
-        y = e.position().y()
+        x = self.mouse_pos(e).x()
+        y = self.mouse_pos(e).y()
         if e.button() == Qt.RightButton:
             self.show_menu(e.pos())
             return
-        if getattr(self, "focus_rect", QRectF()).contains(e.position()):
+        if getattr(self, "focus_rect", QRectF()).contains(self.mouse_pos(e)):
             self.activateWindow()
             self.setFocus()
             if getattr(self, "collapsed", False):
@@ -1956,7 +2007,7 @@ class Game(QWidget):
                 self.close_slots()
                 return
             for i, r in enumerate(getattr(self, "slot_rects", [])):
-                if r.contains(e.position()):
+                if r.contains(self.mouse_pos(e)):
                     if self.slot_open == "save":
                         self.save_slot(i)
                         self.slot_open = None
@@ -1977,8 +2028,11 @@ class Game(QWidget):
             self.update()
             return
         if self.settings_open:
+            if getattr(self, "scale_rect", QRectF()).contains(self.mouse_pos(e)):
+                self.cycle_scale()
+                return
             for r, act in getattr(self, "bind_rects", []):
-                if r.contains(e.position()):
+                if r.contains(self.mouse_pos(e)):
                     self.bind_wait = act
                     self.update()
                     return
@@ -1986,7 +2040,7 @@ class Game(QWidget):
         if getattr(self, "shop_open", False):
             if self.ally_select:
                 for r, u in getattr(self, "ally_rects", []):
-                    if r.contains(e.position()):
+                    if r.contains(self.mouse_pos(e)):
                         u["hp"] = min(HP_MAX, u["hp"] + 20)
                         self.ally_select = False
                         self.update()
@@ -1995,7 +2049,7 @@ class Game(QWidget):
                 self.update()
                 return
             for r, act in getattr(self, "shop_rects", []):
-                if r.contains(e.position()):
+                if r.contains(self.mouse_pos(e)):
                     cost = self.price(act)
                     if self.coins >= cost:
                         self.coins -= cost
@@ -2016,18 +2070,18 @@ class Game(QWidget):
                             self.trail_until = self.round_no + 3
                     self.update()
                     return
-            if getattr(self, "shop_close", QRectF()).contains(e.position()):
+            if getattr(self, "shop_close", QRectF()).contains(self.mouse_pos(e)):
                 self.shop_open = False
                 self.update()
             return
         if self.menu == "start":
             for r, key in getattr(self, "diff_rects", []):
-                if r.contains(e.position()):
+                if r.contains(self.mouse_pos(e)):
                     self.diff = key
                     self.update()
                     return
             for r, act in getattr(self, "start_rects", []):
-                if r.contains(e.position()):
+                if r.contains(self.mouse_pos(e)):
                     if act == "new":
                         self.mode = "normal"
                         self.menu = "lineup"
@@ -2042,7 +2096,7 @@ class Game(QWidget):
             return
         if self.menu == "endless":
             for r, n in getattr(self, "endless_rects", []):
-                if r.contains(e.position()):
+                if r.contains(self.mouse_pos(e)):
                     self.mode = "endless"
                     self.lineup = self._endless_lineup(n)
                     self.menu = False
@@ -2053,16 +2107,16 @@ class Game(QWidget):
             return
         if self.menu:
             for r, key in getattr(self, "weapon_rects", []):
-                if r.contains(e.position()):
+                if r.contains(self.mouse_pos(e)):
                     self.weapon = key
                     self.update()
                     return
             for i, r in enumerate(getattr(self, "slot_rects", [])):
-                if r.contains(e.position()):
+                if r.contains(self.mouse_pos(e)):
                     self.lineup[i] = {"empty": "ally", "ally": "enemy", "enemy": "empty"}[self.lineup[i]]
                     self.update()
                     return
-            if getattr(self, "start_rect", QRectF()).contains(e.position()):
+            if getattr(self, "start_rect", QRectF()).contains(self.mouse_pos(e)):
                 if "enemy" in self.lineup:
                     self.menu = False
                     self.paused = False
@@ -2077,7 +2131,7 @@ class Game(QWidget):
         if not self.info_open:
             return
         r = getattr(self, "info_rect", QRectF(0, 0, 0, 0))
-        if r.contains(e.position()):
+        if r.contains(self.mouse_pos(e)):
             self.info_out = 0.0
         elif not self.info_out:
             self.info_out = time.perf_counter()

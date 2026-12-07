@@ -29,6 +29,9 @@
 
 **系统**：3 个存档槽、按键自定义、统计面板、ESC 收成小框
 
+**高分屏自适应**：界面按屏幕高度自动等比缩放——1080p 用 1.00×，2.5K（1440p）用 1.25×，
+4K 用 2.00×；也可以在「按键设置」里手动切 100% / 125% / 150%。
+
 <table>
 <tr>
 <td><img src="screenshots/02_lineup.png" width="380"></td>
@@ -132,6 +135,9 @@ pit), plus a smarter AI and shop inflation.
 
 Run with `pip install -r requirements.txt && python game.py` (Windows + Python 3.10+), or grab the
 portable zip from Releases.
+
+The UI scales itself to the screen height (1.00× at 1080p, 1.25× at 1440p, 2.00× at 4K); you can
+also pick 100% / 125% / 150% manually in the key-binding settings panel.
 
 MIT licensed.
 
