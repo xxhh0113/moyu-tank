@@ -119,8 +119,22 @@ python tools/selftest.py
 
 - 仅 Windows（用到了 `winreg`、`winsound`、`SetWindowPos`、`RegisterHotKey`）
 - 单实例：占用端口 `57321`，重复启动会静默退出
-- 屏幕建议 1920×1080；Qt 高 DPI 缩放已按物理像素 1:1 处理
+- 屏幕建议 1920×1080 及以上（更高分辨率会自动放大界面）
 - 中文界面
+
+---
+
+## 反馈与建议
+
+玩过之后有什么想法都欢迎说，**不用写得很正式，一句话也行**：
+
+- **发现 Bug** → [开 Issue](../../issues/new?template=bug_report.md)：
+  说清楚「怎么操作的、期望什么、实际什么」，最好带上你的 Windows 版本
+- **想要新玩法 / 新武器 / 新地形 / 新平衡** → [开 Issue](../../issues/new?template=feature_request.md)：
+  标题写想法就行，觉得哪里不好玩也可以直说
+- 想直接聊两句，也可以在我的 B 站视频下面留言
+
+这是一个人的小项目，看到就会回，采纳的会写进更新日志。
 
 ---
 
@@ -135,6 +149,9 @@ pit), plus a smarter AI and shop inflation.
 
 Run with `pip install -r requirements.txt && python game.py` (Windows + Python 3.10+), or grab the
 portable zip from Releases.
+
+Feedback, bug reports and gameplay ideas are all welcome — open an [issue](../../issues) and tell me
+what you think, one sentence is enough.
 
 The UI scales itself to the screen height (1.00× at 1080p, 1.25× at 1440p, 2.00× at 4K); you can
 also pick 100% / 125% / 150% manually in the key-binding settings panel.
