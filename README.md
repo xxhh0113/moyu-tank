@@ -54,7 +54,7 @@ pip install -r requirements.txt
 python game.py
 ```
 
-**不想装 Python**：到 [Releases](../../releases) 下载 `摸鱼小游戏_免安装版.zip`（约 25 MB，自带运行时），解压后双击 `启动游戏.bat`。
+**不想装 Python**：到 [Releases](../../releases) 下载 `moyu-tank-v1.0.0-portable.zip`（约 25 MB，自带运行时），解压后双击 `启动游戏.bat`。
 
 ---
 
