@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# 运行时生成（不进仓库）
+keybinds.json
+save_slots.json
+debug.log
+sfx/
+shots/
+
+# 打包产物
+*.zip
+dist/
+build/
+
+# 编辑器
+.vscode/
+.idea/
+*.swp
+.DS_Store
